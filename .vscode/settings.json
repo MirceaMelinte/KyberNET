@@ -1,0 +1,15 @@
+{
+  "dotnet.defaultSolution": "kybernet.slnx",
+  "files.watcherExclude": {
+    "**/bin/**": true,
+    "**/obj/**": true,
+    "**/TestResults/**": true,
+    "**/BenchmarkDotNet.Artifacts/**": true
+  },
+  "search.exclude": {
+    "**/bin": true,
+    "**/obj": true,
+    "**/TestResults": true,
+    "**/BenchmarkDotNet.Artifacts": true
+  }
+}

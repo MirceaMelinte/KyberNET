@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // BenchmarkDotNet refuses to run Debug builds, so this debugs the Release build in-process.
+      // It runs each benchmark once: use it to step through code, not to measure.
+      "name": "Debug benchmark",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build-release",
+      "program": "${workspaceFolder}/test/KyberNET.Testing.Benchmark/bin/Release/net10.0/KyberNET.Testing.Benchmark.dll",
+      "args": ["--filter", "${input:benchmarkFilter}", "--job", "Dry", "--inProcess"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "suppressJITOptimizations": true,
+      "stopAtEntry": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "benchmarkFilter",
+      "type": "pickString",
+      "description": "Which benchmarks?",
+      "options": ["*KeyGenBenchmark*", "*EncapsulationBenchmark*", "*DecapsulationBenchmark*", "*"],
+      "default": "*KeyGenBenchmark*"
+    }
+  ]
+}

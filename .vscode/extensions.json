@@ -1,0 +1,11 @@
+{
+  "recommendations": [
+    "ms-dotnettools.vscode-dotnet-runtime",
+    "ms-dotnettools.csharp",
+    "ms-dotnettools.csdevkit",
+    "github.vscode-github-actions",
+    "redhat.vscode-yaml",
+    "redhat.vscode-xml",
+    "DavidAnson.vscode-markdownlint"
+  ]
+}
