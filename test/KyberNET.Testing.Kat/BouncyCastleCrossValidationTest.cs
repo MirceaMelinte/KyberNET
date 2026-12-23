@@ -5,16 +5,11 @@ using System.Runtime.CompilerServices;
 using Constants;
 using Internal;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Org.BouncyCastle.Crypto;
-using Org.BouncyCastle.Crypto.Generators;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Security;
 
 public class BouncyCastleCrossValidationTest
 {
-    private static readonly MethodInfo BouncyCastleInternalGenerateKeyPair = typeof(MLKemKeyPairGenerator)
-        .GetMethod("InternalGenerateKeyPair", BindingFlags.Instance | BindingFlags.NonPublic)!;
-
     private static readonly MethodInfo BouncyCastleInternalEncapsulate = typeof(MLKemPublicKeyParameters)
         .GetMethod("InternalEncapsulate", BindingFlags.Instance | BindingFlags.NonPublic)!;
 
@@ -34,11 +29,8 @@ public class BouncyCastleCrossValidationTest
             random.NextBytes(message);
 
             // Arrange
-            var bouncyCastleGenerator = new MLKemKeyPairGenerator();
-            bouncyCastleGenerator.Init(new MLKemKeyGenerationParameters(random, bouncyCastleParam));
-            var bouncyCastleKeyPair = (AsymmetricCipherKeyPair)BouncyCastleInternalGenerateKeyPair.Invoke(bouncyCastleGenerator, [d, z])!;
-            var bouncyCastleEncapsulationKey = (MLKemPublicKeyParameters)bouncyCastleKeyPair.Public;
-            var bouncyCastleDecapsulationKey = (MLKemPrivateKeyParameters)bouncyCastleKeyPair.Private;
+            var bouncyCastleDecapsulationKey = MLKemPrivateKeyParameters.FromSeed(bouncyCastleParam, [..d, ..z]);
+            var bouncyCastleEncapsulationKey = bouncyCastleDecapsulationKey.GetPublicKey();
 
             var keyPair = KyberKeyGenerator.Generate(myParam, z, d);
 
