@@ -1,15 +1,23 @@
 namespace KyberNET.Infrastructure;
 
+using System.Runtime.CompilerServices;
 using Constants;
 
 internal static class ModMath
 {
-    // maps n into [0, 2 · Q] using multiply-shift-subtract, |n| assumed < 2^26 · Q
+    // maps n into [0, Q) using branchless multiply-shift-subtract, |n| assumed <= 106,527 so n * BARRETT_APPROX cannot overflow
+    // attribute keeps the reduction inlined when the JIT has no profile data
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int BarrettReduce(int n)
     {
         var q = (n * KyberConstants.BARRETT_APPROX) >> 26;
         var result = n - (q * KyberConstants.Q);
-        return result == KyberConstants.Q ? 0 : result;
+
+        var isQ = (result ^ KyberConstants.Q) - 1; // underflows to 0xFFFFFFFF if result == Q
+        var mask = isQ >> 31;
+        result -= KyberConstants.Q & mask;
+
+        return result;
     }
 
     // lazy Montgomery reduction using the "low 16 bits trick"

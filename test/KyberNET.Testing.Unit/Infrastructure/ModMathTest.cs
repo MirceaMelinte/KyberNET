@@ -81,6 +81,42 @@ public class ModMathTest
             Assert.IsTrue(result < 2 * KyberConstants.Q);
             Assert.AreEqual(n % KyberConstants.Q, result % KyberConstants.Q);
         }
+
+        [TestMethod, TestCategory("ModMath"), TestCategory("BarrettReduce")]
+        public void ReturnsZeroWhenInputNegativeMultipleOfQ()
+        {
+            // Arrange
+            var multiples = Enumerable.Range(1, 31).Select(k => -k * KyberConstants.Q).ToArray(); // the only inputs whose intermediate result equals Q
+
+            // Act
+            var results = multiples.Select(ModMath.BarrettReduce).ToArray();
+
+            // Assert
+            CollectionAssert.AreEqual(new int[multiples.Length], results);
+        }
+
+        [TestMethod, TestCategory("ModMath"), TestCategory("BarrettReduce")]
+        public void ReturnsCanonicalValueAcrossWholeDomain()
+        {
+            // Arrange
+            var bound = int.MaxValue / KyberConstants.BARRETT_APPROX; // largest |n| for which n * BARRETT_APPROX does not overflow
+            var mismatches = new List<int>();
+
+            // Act
+            for (var n = -bound; n <= bound; n++)
+            {
+                var expected = ((n % KyberConstants.Q) + KyberConstants.Q) % KyberConstants.Q;
+
+                if (ModMath.BarrettReduce(n) != expected)
+                {
+                    mismatches.Add(n);
+                }
+            }
+
+            // Assert
+            Assert.AreEqual(106_527, bound);
+            Assert.IsEmpty(mismatches);
+        }
     }
 
     [TestClass]
