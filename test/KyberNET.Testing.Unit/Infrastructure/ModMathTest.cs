@@ -120,6 +120,74 @@ public class ModMathTest
     }
 
     [TestClass]
+    public class DivideByQ
+        : ModMathTest
+    {
+        [TestMethod, TestCategory("ModMath"), TestCategory("DivideByQ")]
+        public void RoundsTowardZeroOnBothSidesOfZero()
+        {
+            // Arrange
+            var q = KyberConstants.Q;
+
+            // Act & Assert
+            Assert.AreEqual(0, ModMath.DivideByQ(0));
+            Assert.AreEqual(0, ModMath.DivideByQ(q - 1));
+            Assert.AreEqual(1, ModMath.DivideByQ(q));
+            Assert.AreEqual(1, ModMath.DivideByQ((2 * q) - 1));
+            Assert.AreEqual(0, ModMath.DivideByQ(-1));
+            Assert.AreEqual(0, ModMath.DivideByQ(-q + 1));
+            Assert.AreEqual(-1, ModMath.DivideByQ(-q));
+            Assert.AreEqual(-1, ModMath.DivideByQ((-2 * q) + 1));
+            Assert.AreEqual(-2, ModMath.DivideByQ(-2 * q));
+        }
+
+        [TestMethod, TestCategory("ModMath"), TestCategory("DivideByQ")]
+        public void MatchesDivisionOperatorAtIntLimits()
+        {
+            // Arrange
+            var largestMultiple = int.MaxValue / KyberConstants.Q * KyberConstants.Q;
+            var values = new[]
+            {
+                int.MinValue, int.MinValue + 1, -largestMultiple - 1, -largestMultiple, -largestMultiple + 1,
+                largestMultiple - 1, largestMultiple, largestMultiple + 1, int.MaxValue - 1, int.MaxValue
+            };
+
+            foreach (var n in values)
+            {
+                // Act
+                var result = ModMath.DivideByQ(n);
+
+                // Assert
+                Assert.AreEqual(n / KyberConstants.Q, result, $"n = {n}");
+            }
+        }
+
+        [TestMethod, TestCategory("ModMath"), TestCategory("DivideByQ")]
+        public void MatchesDivisionOperatorForEveryCompressNumerator()
+        {
+            // Arrange
+            var mismatches = new List<int>();
+
+            // Act
+            for (var bitSize = 1; bitSize <= 12; bitSize++)
+            {
+                for (var u = -32768; u <= 32767; u++)
+                {
+                    var n = ((1 << bitSize) * u) + KyberConstants.Q_HALF;
+
+                    if (ModMath.DivideByQ(n) != n / KyberConstants.Q)
+                    {
+                        mismatches.Add(n);
+                    }
+                }
+            }
+
+            // Assert
+            Assert.IsEmpty(mismatches);
+        }
+    }
+
+    [TestClass]
     public class MontgomeryReduce
         : ModMathTest
     {

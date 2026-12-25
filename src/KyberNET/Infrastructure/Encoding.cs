@@ -116,7 +116,7 @@ internal static class Encoding
 
         for (var i = 0; i < vector.Length; i++)
         {
-            var value = ((mask * ModMath.MontgomeryReduce(vector[i])) + KyberConstants.Q_HALF) / KyberConstants.Q;
+            var value = ModMath.DivideByQ((mask * ModMath.MontgomeryReduce(vector[i])) + KyberConstants.Q_HALF);
 
             for (var j = 0; j < bitSize; j++)
             {

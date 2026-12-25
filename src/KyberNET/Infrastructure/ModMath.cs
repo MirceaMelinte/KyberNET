@@ -20,6 +20,15 @@ internal static class ModMath
         return result;
     }
 
+    // n / Q rounded toward zero
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int DivideByQ(int n)
+    {
+        var roundedDown = (int)((n * KyberConstants.Q_RECIPROCAL) >> KyberConstants.Q_RECIPROCAL_SHIFT);
+
+        return roundedDown - (n >> 31); // adds 1 back when n is negative
+    }
+
     // lazy Montgomery reduction using the "low 16 bits trick"
     public static int MontgomeryReduce(int t)
     {

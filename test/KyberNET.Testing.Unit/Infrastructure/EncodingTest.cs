@@ -387,6 +387,37 @@ public class EncodingTest
             var expected = ((16 * ModMath.MontgomeryReduce(montQHalf)) + KyberConstants.Q_HALF) / KyberConstants.Q;
             Assert.AreEqual(expected & 0x0F, compressed0);
         }
+
+        [TestMethod, TestCategory("Encoding"), TestCategory("CompressAndEncodeInto")]
+        public void MatchesRoundedQuotientForEveryCoefficientAndBitSize()
+        {
+            var bitSizes = new[] { 1, 4, 5, 10, 11 };
+
+            foreach (var bitSize in bitSizes)
+            {
+                // Arrange
+                var vector = new int[KyberConstants.Q + 7];
+
+                for (var x = 0; x < KyberConstants.Q; x++)
+                {
+                    vector[x] = ModMath.ToMontgomeryForm(x);
+                }
+
+                var output = new byte[vector.Length * bitSize / 8];
+
+                // Act
+                Encoding.CompressAndEncodeInto(output, 0, vector, bitSize);
+                var compressed = Encoding.FastByteDecode(output, bitSize);
+
+                // Assert
+                for (var x = 0; x < KyberConstants.Q; x++)
+                {
+                    // 2^d * x / q rounded to nearest, modulo 2^d
+                    var expected = (((x << (bitSize + 1)) + KyberConstants.Q) / (2 * KyberConstants.Q)) & ((1 << bitSize) - 1);
+                    Assert.AreEqual(expected, compressed[x], $"bitSize {bitSize}, x = {x}");
+                }
+            }
+        }
     }
 
     [TestClass]
