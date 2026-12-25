@@ -78,6 +78,16 @@ public class EncodingTest
     public class FastByteDecodeAndByteEncodeInto
         : EncodingTest
     {
+        private const int RInverse = 169; // 2^-16 mod Q
+
+        // value * R^-1 mod Q in [0, Q), worked out without the library's own reductions
+        private static int FromMontgomeryForm(int value)
+        {
+            var residue = ((value % KyberConstants.Q) + KyberConstants.Q) % KyberConstants.Q;
+
+            return residue * RInverse % KyberConstants.Q;
+        }
+
         [TestMethod, TestCategory("Encoding"), TestCategory("FastByteDecode")]
         public void RoundTrips12BitCoefficients()
         {
@@ -94,7 +104,7 @@ public class EncodingTest
             var encoded = new byte[encodedLength];
 
             // Act
-            Encoding.ByteEncodeInto(encoded, 0, poly, bitSize);
+            Encoding.ByteEncodeInto(encoded, 0, poly);
             var decoded = Encoding.FastByteDecode(encoded, bitSize);
 
             // Assert
@@ -107,31 +117,79 @@ public class EncodingTest
         }
 
         [TestMethod, TestCategory("Encoding"), TestCategory("FastByteDecode")]
-        public void RoundTrips1BitValues()
+        public void RoundTripsNegativeAndUnreducedCoefficients()
         {
             // Arrange
-            var bitSize = 1;
-            var poly = new int[8];
+            var bitSize = 12;
+            var poly = new int[KyberConstants.N];
 
-            for (var i = 0; i < 8; i++)
+            // 4001 * i - 500_000 runs from -500,000 to 520,255, far outside [0, Q) on both sides
+            for (var i = 0; i < poly.Length; i++)
             {
-                poly[i] = ModMath.ToMontgomeryForm(i % 2);
+                poly[i] = (4001 * i) - 500_000;
             }
 
-            var encoded = new byte[1]; // 8 coefficients * 1 bit = 1 byte
+            var encoded = new byte[KyberConstants.ENCODE_SIZE];
 
             // Act
-            Encoding.ByteEncodeInto(encoded, 0, poly, bitSize);
+            Encoding.ByteEncodeInto(encoded, 0, poly);
             var decoded = Encoding.FastByteDecode(encoded, bitSize);
 
             // Assert
-            Assert.AreEqual(8, decoded.Length);
-
-            for (var i = 0; i < 8; i++)
+            for (var i = 0; i < poly.Length; i++)
             {
-                var expected = ModMath.BarrettReduce(ModMath.MontgomeryReduce(poly[i]));
-                Assert.AreEqual(expected, decoded[i], $"Mismatch at index {i}");
+                Assert.AreEqual(FromMontgomeryForm(poly[i]), decoded[i], $"Mismatch at index {i}");
             }
+        }
+
+        [TestMethod, TestCategory("Encoding"), TestCategory("ByteEncodeInto")]
+        public void PacksTwoCoefficientsIntoThreeBytes()
+        {
+            // Arrange
+            var poly = new int[KyberConstants.N];
+            poly[0] = ModMath.ToMontgomeryForm(0x123);
+            poly[1] = ModMath.ToMontgomeryForm(0x456);
+            poly[KyberConstants.N - 2] = ModMath.ToMontgomeryForm(0xABC);
+            poly[KyberConstants.N - 1] = ModMath.ToMontgomeryForm(0xCDE);
+
+            var encoded = new byte[KyberConstants.ENCODE_SIZE];
+
+            // Act
+            Encoding.ByteEncodeInto(encoded, 0, poly);
+
+            // Assert
+            CollectionAssert.AreEqual(new byte[] { 0x23, 0x61, 0x45 }, encoded[..3]);
+            CollectionAssert.AreEqual(new byte[] { 0xBC, 0xEA, 0xCD }, encoded[^3..]);
+            Assert.IsTrue(encoded[3..^3].All(b => b == 0));
+        }
+
+        [TestMethod, TestCategory("Encoding"), TestCategory("ByteEncodeInto")]
+        public void EncodesOnlyFirstNCoefficientsOfLongerArray()
+        {
+            // Arrange
+            var pooled = new int[KyberConstants.N * 4];
+
+            for (var i = 0; i < pooled.Length; i++)
+            {
+                pooled[i] = ModMath.ToMontgomeryForm((i * 7 + 3) % KyberConstants.Q);
+            }
+
+            var exact = pooled[..KyberConstants.N];
+            var expected = new byte[KyberConstants.ENCODE_SIZE];
+            Encoding.ByteEncodeInto(expected, 0, exact);
+
+            // filler bytes on both sides show where the encoder wrote
+            var destIndex = 5;
+            var buffer = new byte[destIndex + KyberConstants.ENCODE_SIZE + 5];
+            Array.Fill(buffer, (byte)0xA5);
+
+            // Act
+            Encoding.ByteEncodeInto(buffer, destIndex, pooled);
+
+            // Assert
+            CollectionAssert.AreEqual(expected, buffer[destIndex..^5]);
+            Assert.IsTrue(buffer[..destIndex].All(b => b == 0xA5));
+            Assert.IsTrue(buffer[^5..].All(b => b == 0xA5));
         }
 
         [TestMethod, TestCategory("Encoding"), TestCategory("FastByteDecode")]
@@ -139,17 +197,34 @@ public class EncodingTest
         {
             // Arrange
             var bitSize = 12;
-            var poly = new int[] { ModMath.ToMontgomeryForm(100), ModMath.ToMontgomeryForm(200) };
-            var buffer = new byte[5]; // 2 padding + 3 data
-            Encoding.ByteEncodeInto(buffer, 2, poly, bitSize);
+            var poly = new int[KyberConstants.N];
+            poly[0] = ModMath.ToMontgomeryForm(100);
+            poly[1] = ModMath.ToMontgomeryForm(200);
+
+            var buffer = new byte[2 + KyberConstants.ENCODE_SIZE]; // 2 padding + one polynomial
+            Encoding.ByteEncodeInto(buffer, 2, poly);
 
             // Act
             var decoded = Encoding.FastByteDecode(buffer, bitSize, offset: 2, length: 3);
 
             // Assert
             Assert.AreEqual(2, decoded.Length);
-            Assert.AreEqual(ModMath.BarrettReduce(ModMath.MontgomeryReduce(poly[0])), decoded[0]);
-            Assert.AreEqual(ModMath.BarrettReduce(ModMath.MontgomeryReduce(poly[1])), decoded[1]);
+            Assert.AreEqual(100, decoded[0]);
+            Assert.AreEqual(200, decoded[1]);
+        }
+
+        [TestMethod, TestCategory("Encoding"), TestCategory("FastByteDecode")]
+        public void Decodes1BitValues()
+        {
+            // Arrange
+            var bytes = new byte[] { 0xAA };
+            var bitSize = 1;
+
+            // Act
+            var decoded = Encoding.FastByteDecode(bytes, bitSize);
+
+            // Assert
+            CollectionAssert.AreEqual(new[] { 0, 1, 0, 1, 0, 1, 0, 1 }, decoded);
         }
 
         [TestMethod, TestCategory("Encoding"), TestCategory("FastByteDecode")]

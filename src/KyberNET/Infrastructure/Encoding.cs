@@ -92,27 +92,18 @@ internal static class Encoding
         }
     }
 
-    public static void ByteEncodeInto(Span<byte> output, int destIndex, int[] vector, int bitSize)
+    // packs the first N coefficients as 12 bits each, two coefficients per 3 bytes
+    // stops at N instead of vector.Length because a pooled array may be longer than a polynomial
+    public static void ByteEncodeInto(Span<byte> output, int destIndex, int[] vector)
     {
-        var outputIndex = 0;
-        var bitIndex = 0;
-        var temp = 0;
-
-        for (var i = 0; i < vector.Length; i++)
+        for (var i = 0; i < KyberConstants.N; i += 2)
         {
-            var value = ModMath.BarrettReduce(ModMath.MontgomeryReduce(vector[i]));
+            var v0 = ModMath.BarrettReduce(ModMath.MontgomeryReduce(vector[i]));
+            var v1 = ModMath.BarrettReduce(ModMath.MontgomeryReduce(vector[i + 1]));
 
-            for (var j = 0; j < bitSize; j++)
-            {
-                temp |= ((value >> j) & 1) << bitIndex++;
-
-                if (bitIndex == 8)
-                {
-                    output[destIndex + outputIndex++] = (byte)temp;
-                    bitIndex = 0;
-                    temp = 0;
-                }
-            }
+            output[destIndex++] = (byte)(v0 & 0xFF);
+            output[destIndex++] = (byte)(((v0 >> 8) & 0x0F) | ((v1 & 0x0F) << 4));
+            output[destIndex++] = (byte)((v1 >> 4) & 0xFF);
         }
     }
 
