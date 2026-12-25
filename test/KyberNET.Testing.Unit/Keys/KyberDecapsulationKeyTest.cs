@@ -47,27 +47,6 @@ public class KyberDecapsulationKeyTest
             // Assert
             Assert.AreSame(KyberParameter.MlKem768, key.Parameter);
         }
-
-        [TestMethod, TestCategory("Keys"), TestCategory("DecapsulationKey")]
-        public void ThrowsWhenHashDoesNotMatchEncryptionKey()
-        {
-            // Arrange
-            var param = KyberParameter.MlKem512;
-            var decryptionKeyBytes = KeyTestHelpers.MakeValidKeyBytes(param.DecryptionKeyLength);
-            var encryptionKeyBytes = KeyTestHelpers.MakeValidKeyBytes(param.DecryptionKeyLength);
-            var nttSeed = new byte[KyberConstants.N_BYTES];
-
-            var decryptionKey = new KyberDecryptionKey(param, decryptionKeyBytes);
-            var encryptionKey = new KyberEncryptionKey(param, encryptionKeyBytes, nttSeed);
-
-            var wrongHash = new byte[KyberConstants.N_BYTES];
-            wrongHash[0] = 0xFF;
-            var randomSeed = new byte[KyberConstants.N_BYTES];
-
-            // Act & Assert
-            Assert.ThrowsExactly<InvalidKyberKeyException>(
-                () => new KyberDecapsulationKey(decryptionKey, encryptionKey, wrongHash, randomSeed));
-        }
     }
 
     [TestClass]
@@ -111,6 +90,60 @@ public class KyberDecapsulationKeyTest
         {
             // Act & Assert
             Assert.ThrowsExactly<UnsupportedKyberVariantException>(() => KyberDecapsulationKey.FromBytes(new byte[999]));
+        }
+
+        [TestMethod, TestCategory("Keys"), TestCategory("DecapsulationKey")]
+        public void ThrowsWhenHashDoesNotMatchEncryptionKey()
+        {
+            // Arrange
+            var param = KyberParameter.MlKem512;
+            var fullBytes = MakeValidDecapsulationKey(param).FullBytes;
+            fullBytes[param.DecryptionKeyLength + param.EncryptionKeyLength] ^= 0xFF; // first byte of the stored hash
+
+            // Act
+            var exception = Assert.ThrowsExactly<InvalidKyberKeyException>(() => KyberDecapsulationKey.FromBytes(fullBytes));
+
+            // Assert
+            Assert.AreEqual("Provided key may not be an ML-KEM key. Reason: Hash check failed! Invalid decapsulation key", exception.Message);
+        }
+
+        [TestMethod, TestCategory("Keys"), TestCategory("DecapsulationKey")]
+        public void ThrowsForInvalidDecryptionKeyCoefficients()
+        {
+            // Arrange
+            var fullBytes = MakeValidDecapsulationKey(KyberParameter.MlKem512).FullBytes;
+
+            // sets the first coeff of the decryption key to Q (0xD01)
+            fullBytes[0] = 0x01;
+            fullBytes[1] = 0x0D;
+
+            // Act
+            var exception = Assert.ThrowsExactly<InvalidKyberKeyException>(() => KyberDecapsulationKey.FromBytes(fullBytes));
+
+            // Assert
+            Assert.Contains("Not modulus of 3329", exception.Message);
+        }
+
+        [TestMethod, TestCategory("Keys"), TestCategory("DecapsulationKey")]
+        public void ThrowsForInvalidEncryptionKeyCoefficientsEvenWhenHashMatches()
+        {
+            // Arrange
+            var param = KyberParameter.MlKem512;
+            var fullBytes = MakeValidDecapsulationKey(param).FullBytes;
+            var encryptionKey = fullBytes.AsSpan(param.DecryptionKeyLength, param.EncryptionKeyLength);
+
+            // sets the first coeff of the embedded encryption key to Q (0xD01)
+            encryptionKey[0] = 0x01;
+            encryptionKey[1] = 0x0D;
+
+            // stores the matching hash, so only the modulus check can reject the key
+            new SHA3_256().Digest(encryptionKey).CopyTo(fullBytes, param.DecryptionKeyLength + param.EncryptionKeyLength);
+
+            // Act
+            var exception = Assert.ThrowsExactly<InvalidKyberKeyException>(() => KyberDecapsulationKey.FromBytes(fullBytes));
+
+            // Assert
+            Assert.Contains("Not modulus of 3329", exception.Message);
         }
     }
 

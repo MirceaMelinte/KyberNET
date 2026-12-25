@@ -29,6 +29,14 @@ public class MlKemIntegrationTest
         (KyberParameter.MlKem1024, KyberParameter.MlKem768)
     ];
 
+    // overwrites the first 12-bit coefficient with Q (0xD01)
+    // also the smallest value which the modulus check rejects
+    private static void SetFirstCoefficientToQ(byte[] keyBytes)
+    {
+        keyBytes[0] = 0x01;
+        keyBytes[1] = (byte)((keyBytes[1] & 0xF0) | 0x0D);
+    }
+
     [TestClass]
     public class Generate
         : MlKemIntegrationTest
@@ -438,6 +446,103 @@ public class MlKemIntegrationTest
 
             // Assert
             CollectionAssert.AreEqual(encapsulationResult.SharedSecretKey, recoveredSecret);
+        }
+
+        [TestMethod, TestCategory("Integration"), TestCategory("FromBytes")]
+        public void GeneratedKeysPassImportValidationForAllParameterSets()
+        {
+            var parameters = new[] { KyberParameter.MlKem512, KyberParameter.MlKem768, KyberParameter.MlKem1024 };
+
+            foreach (var param in parameters)
+            {
+                for (var i = 0; i < 20; i++)
+                {
+                    // Arrange
+                    var keyPair = KyberKeyGenerator.Generate(param);
+                    var encapsulationKeyBytes = keyPair.EncapsulationKey.FullBytes;
+                    var decapsulationKeyBytes = keyPair.DecapsulationKey.FullBytes;
+
+                    // Act
+                    var encapsulationKey = KyberEncapsulationKey.FromBytes(encapsulationKeyBytes);
+                    var decapsulationKey = KyberDecapsulationKey.FromBytes(decapsulationKeyBytes);
+
+                    // Assert
+                    CollectionAssert.AreEqual(encapsulationKeyBytes, encapsulationKey.FullBytes);
+                    CollectionAssert.AreEqual(decapsulationKeyBytes, decapsulationKey.FullBytes);
+                }
+            }
+        }
+
+        [TestMethod, TestCategory("Integration"), TestCategory("FromBytes")]
+        public void EncapsulationKeyRejectsOutOfRangeCoefficient()
+        {
+            var parameters = new[] { KyberParameter.MlKem512, KyberParameter.MlKem768, KyberParameter.MlKem1024 };
+
+            foreach (var param in parameters)
+            {
+                // Arrange
+                var encapsulationKeyBytes = KyberKeyGenerator.Generate(param).EncapsulationKey.FullBytes;
+                SetFirstCoefficientToQ(encapsulationKeyBytes);
+
+                // Act & Assert
+                Assert.ThrowsExactly<InvalidKyberKeyException>(
+                    () => KyberEncapsulationKey.FromBytes(encapsulationKeyBytes),
+                    param.Name);
+            }
+        }
+
+        [TestMethod, TestCategory("Integration"), TestCategory("FromBytes")]
+        public void DecapsulationKeyRejectsOutOfRangeCoefficient()
+        {
+            var parameters = new[] { KyberParameter.MlKem512, KyberParameter.MlKem768, KyberParameter.MlKem1024 };
+
+            foreach (var param in parameters)
+            {
+                // Arrange
+                var decapsulationKeyBytes = KyberKeyGenerator.Generate(param).DecapsulationKey.FullBytes;
+                SetFirstCoefficientToQ(decapsulationKeyBytes);
+
+                // Act & Assert
+                Assert.ThrowsExactly<InvalidKyberKeyException>(
+                    () => KyberDecapsulationKey.FromBytes(decapsulationKeyBytes),
+                    param.Name);
+            }
+        }
+
+        [TestMethod, TestCategory("Integration"), TestCategory("FromBytes")]
+        public void DecapsulationKeyRejectsCorruptedHash()
+        {
+            var parameters = new[] { KyberParameter.MlKem512, KyberParameter.MlKem768, KyberParameter.MlKem1024 };
+
+            foreach (var param in parameters)
+            {
+                // Arrange
+                var decapsulationKeyBytes = KyberKeyGenerator.Generate(param).DecapsulationKey.FullBytes;
+                decapsulationKeyBytes[^64] ^= 0x01; // first byte of the stored hash
+
+                // Act & Assert
+                Assert.ThrowsExactly<InvalidKyberKeyException>(
+                    () => KyberDecapsulationKey.FromBytes(decapsulationKeyBytes),
+                    param.Name);
+            }
+        }
+
+        [TestMethod, TestCategory("Integration"), TestCategory("FromBytes")]
+        public void DecapsulationKeyRejectsCorruptedEncryptionKeySeed()
+        {
+            var parameters = new[] { KyberParameter.MlKem512, KyberParameter.MlKem768, KyberParameter.MlKem1024 };
+
+            foreach (var param in parameters)
+            {
+                // Arrange
+                var decapsulationKeyBytes = KyberKeyGenerator.Generate(param).DecapsulationKey.FullBytes;
+                decapsulationKeyBytes[^65] ^= 0x01; // last byte of the embedded encryption key
+
+                // Act & Assert
+                Assert.ThrowsExactly<InvalidKyberKeyException>(
+                    () => KyberDecapsulationKey.FromBytes(decapsulationKeyBytes),
+                    param.Name);
+            }
         }
     }
 

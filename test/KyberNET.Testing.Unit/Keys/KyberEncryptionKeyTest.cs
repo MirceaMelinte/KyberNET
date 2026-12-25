@@ -54,17 +54,6 @@ public class KyberEncryptionKeyTest
         }
 
         [TestMethod, TestCategory("Keys"), TestCategory("EncryptionKey")]
-        public void ThrowsForInvalidCoefficients()
-        {
-            // Arrange
-            var keyBytes = KeyTestHelpers.MakeInvalidKeyBytes(KyberParameter.MlKem512.DecryptionKeyLength);
-            var nttSeed = new byte[KyberConstants.N_BYTES];
-
-            // Act & Assert
-            Assert.ThrowsExactly<InvalidKyberKeyException>(() => new KyberEncryptionKey(KyberParameter.MlKem512, keyBytes, nttSeed));
-        }
-
-        [TestMethod, TestCategory("Keys"), TestCategory("EncryptionKey")]
         public void MakesDefensiveCopy()
         {
             // Arrange
@@ -153,6 +142,31 @@ public class KyberEncryptionKeyTest
 
             // Assert
             CollectionAssert.AreEqual(fullBytes, key.FullBytes);
+        }
+
+        [TestMethod, TestCategory("Keys"), TestCategory("EncryptionKey")]
+        public void ThrowsForInvalidCoefficients()
+        {
+            // Arrange
+            var fullBytes = KeyTestHelpers.MakeInvalidKeyBytes(KyberParameter.MlKem512.EncapsulationKeyLength);
+
+            // Act & Assert
+            Assert.ThrowsExactly<InvalidKyberKeyException>(() => KyberEncryptionKey.FromBytes(fullBytes));
+        }
+
+        [TestMethod, TestCategory("Keys"), TestCategory("EncryptionKey")]
+        public void AcceptsAnyNttSeed()
+        {
+            // Arrange
+            var keyLength = KyberParameter.MlKem512.DecryptionKeyLength;
+            var fullBytes = new byte[KyberParameter.MlKem512.EncapsulationKeyLength];
+            Array.Fill(fullBytes, (byte)0xFF, keyLength, KyberConstants.N_BYTES); // only the seed, which is not a coefficient
+
+            // Act
+            var key = KyberEncryptionKey.FromBytes(fullBytes);
+
+            // Assert
+            Assert.IsTrue(key.NttSeed.All(b => b == 0xFF));
         }
     }
 }

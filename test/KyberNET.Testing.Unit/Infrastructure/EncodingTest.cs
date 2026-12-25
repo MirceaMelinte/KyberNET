@@ -1,6 +1,7 @@
 namespace KyberNET.Testing.Unit.Infrastructure;
 
 using KyberNET.Constants;
+using KyberNET.Exceptions;
 using KyberNET.Infrastructure;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -165,6 +166,112 @@ public class EncodingTest
             Assert.AreEqual(2, decoded.Length);
             Assert.AreEqual(3, decoded[0]);  // low nibble
             Assert.AreEqual(10, decoded[1]); // high nibble
+        }
+    }
+
+    [TestClass]
+    public class FastModuloCheck
+        : EncodingTest
+    {
+        private const int KeyLength = 1152; // ML-KEM-768 decryption key
+        private const int CoefficientCount = KeyLength * 8 / 12;
+
+        // first and second coeff of the first 3-byte group, then of last group of the key
+        private static readonly int[] Positions = [0, 1, CoefficientCount - 2, CoefficientCount - 1];
+
+        private static byte[] MakeKeyBytes(int position, int value)
+        {
+            var bytes = new byte[KeyLength];
+            var offset = position / 2 * 3;
+
+            if (position % 2 == 0)
+            {
+                bytes[offset] = (byte)value;
+                bytes[offset + 1] = (byte)(value >> 8);
+            }
+            else
+            {
+                bytes[offset + 1] = (byte)(value << 4);
+                bytes[offset + 2] = (byte)(value >> 4);
+            }
+
+            return bytes;
+        }
+
+        [TestMethod, TestCategory("Encoding"), TestCategory("FastModuloCheck")]
+        public void AcceptsQMinusOneInFirstAndLastGroup()
+        {
+            foreach (var position in Positions)
+            {
+                // Arrange
+                var bytes = MakeKeyBytes(position, KyberConstants.Q - 1);
+
+                // Act
+                Encoding.FastModuloCheck(bytes);
+
+                // Assert
+                Assert.AreEqual(KyberConstants.Q - 1, Encoding.FastByteDecode(bytes, 12)[position], $"coefficient {position}");
+            }
+        }
+
+        [TestMethod, TestCategory("Encoding"), TestCategory("FastModuloCheck")]
+        public void ThrowsForQInFirstAndLastGroup()
+        {
+            foreach (var position in Positions)
+            {
+                // Arrange
+                var bytes = MakeKeyBytes(position, KyberConstants.Q);
+
+                // Act & Assert
+                Assert.ThrowsExactly<InvalidKyberKeyException>(() => Encoding.FastModuloCheck(bytes), $"coefficient {position}");
+            }
+        }
+
+        [TestMethod, TestCategory("Encoding"), TestCategory("FastModuloCheck")]
+        public void ThrowsFor4095InFirstAndLastGroup()
+        {
+            foreach (var position in Positions)
+            {
+                // Arrange
+                var bytes = MakeKeyBytes(position, 4095);
+
+                // Act & Assert
+                Assert.ThrowsExactly<InvalidKyberKeyException>(() => Encoding.FastModuloCheck(bytes), $"coefficient {position}");
+            }
+        }
+
+        [TestMethod, TestCategory("Encoding"), TestCategory("FastModuloCheck")]
+        public void AcceptsWhenEveryCoefficientIsQMinusOne()
+        {
+            // Arrange
+            var bytes = new byte[KeyLength];
+
+            // two coeffs of Q - 1 (0xD00) pack into the bytes 00 0D D0
+            for (var i = 0; i < bytes.Length; i += 3)
+            {
+                bytes[i] = 0x00;
+                bytes[i + 1] = 0x0D;
+                bytes[i + 2] = 0xD0;
+            }
+
+            // Act
+            Encoding.FastModuloCheck(bytes);
+
+            // Assert
+            Assert.IsTrue(Encoding.FastByteDecode(bytes, 12).All(coefficient => coefficient == KyberConstants.Q - 1));
+        }
+
+        [TestMethod, TestCategory("Encoding"), TestCategory("FastModuloCheck")]
+        public void ThrowsWithModulusMessage()
+        {
+            // Arrange
+            var bytes = MakeKeyBytes(0, KyberConstants.Q);
+
+            // Act
+            var exception = Assert.ThrowsExactly<InvalidKyberKeyException>(() => Encoding.FastModuloCheck(bytes));
+
+            // Assert
+            Assert.AreEqual("Provided key may not be an ML-KEM key. Reason: Not modulus of 3329", exception.Message);
         }
     }
 

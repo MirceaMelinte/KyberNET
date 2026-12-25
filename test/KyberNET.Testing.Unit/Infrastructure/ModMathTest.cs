@@ -348,5 +348,37 @@ public class ModMathTest
             Assert.IsFalse(resultMinusOne);
             Assert.IsFalse(resultNegativeQ);
         }
+
+        [TestMethod, TestCategory("ModMath"), TestCategory("IsModuloOfQ")]
+        public void ReturnsFalseWhenNegativeProductWrapsIntoRange()
+        {
+            // Arrange
+            var n = -2_121_810_571; // n * BARRETT_APPROX wraps around to 75
+
+            // Act
+            var result = ModMath.IsModuloOfQ(n);
+
+            // Assert
+            Assert.IsFalse(result);
+        }
+
+        [TestMethod, TestCategory("ModMath"), TestCategory("IsModuloOfQ")]
+        public void MatchesRangeCheckForEvery12BitValue()
+        {
+            // Arrange
+            var mismatches = new List<int>();
+
+            // Act
+            for (var n = 0; n < 1 << 12; n++)
+            {
+                if (ModMath.IsModuloOfQ(n) != (n < KyberConstants.Q))
+                {
+                    mismatches.Add(n);
+                }
+            }
+
+            // Assert
+            Assert.IsEmpty(mismatches);
+        }
     }
 }

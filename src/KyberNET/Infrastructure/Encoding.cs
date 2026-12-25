@@ -2,6 +2,7 @@ namespace KyberNET.Infrastructure;
 
 using System.Buffers;
 using Constants;
+using Exceptions;
 
 internal static class Encoding
 {
@@ -69,6 +70,25 @@ internal static class Encoding
             }
 
             result[i] = accumulator;
+        }
+    }
+
+    // checks that every 12 bit coefficient is in [0, Q) straight from the packed bytes, two coefficients per 3 bytes
+    public static void FastModuloCheck(ReadOnlySpan<byte> bytes)
+    {
+        for (var i = 0; i < bytes.Length - 2; i += 3)
+        {
+            var b0 = bytes[i];
+            var b1 = bytes[i + 1];
+            var b2 = bytes[i + 2];
+
+            var d1 = b0 | ((b1 & 0x0F) << 8);
+            var d2 = (b1 >> 4) | (b2 << 4);
+
+            if (!ModMath.IsModuloOfQ(d1) || !ModMath.IsModuloOfQ(d2))
+            {
+                throw new InvalidKyberKeyException($"Not modulus of {KyberConstants.Q}");
+            }
         }
     }
 

@@ -26,16 +26,6 @@ public class KyberDecryptionKeyTest
         }
 
         [TestMethod, TestCategory("Keys"), TestCategory("DecryptionKey")]
-        public void ThrowsForInvalidCoefficients()
-        {
-            // Arrange
-            var keyBytes = KeyTestHelpers.MakeInvalidKeyBytes(KyberParameter.MlKem512.DecryptionKeyLength);
-
-            // Act & Assert
-            Assert.ThrowsExactly<InvalidKyberKeyException>(() => new KyberDecryptionKey(KyberParameter.MlKem512, keyBytes));
-        }
-
-        [TestMethod, TestCategory("Keys"), TestCategory("DecryptionKey")]
         public void MakesDefensiveCopy()
         {
             // Arrange
@@ -85,6 +75,16 @@ public class KyberDecryptionKeyTest
 
             // Assert
             Assert.AreSame(KyberParameter.MlKem1024, key.Parameter);
+        }
+
+        [TestMethod, TestCategory("Keys"), TestCategory("DecryptionKey")]
+        public void ThrowsForInvalidCoefficients()
+        {
+            // Arrange
+            var keyBytes = KeyTestHelpers.MakeInvalidKeyBytes(KyberParameter.MlKem512.DecryptionKeyLength);
+
+            // Act & Assert
+            Assert.ThrowsExactly<InvalidKyberKeyException>(() => KyberDecryptionKey.FromBytes(keyBytes));
         }
     }
 

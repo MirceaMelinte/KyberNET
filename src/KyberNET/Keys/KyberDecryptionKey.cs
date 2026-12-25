@@ -1,7 +1,6 @@
 namespace KyberNET.Keys;
 
 using Constants;
-using Exceptions;
 using Infrastructure;
 
 internal sealed class KyberDecryptionKey
@@ -17,16 +16,6 @@ internal sealed class KyberDecryptionKey
     {
         Parameter = parameter;
         KeyBytes = (byte[])keyBytes.Clone();
-
-        var coefficients = Encoding.FastByteDecode(KeyBytes, 12);
-
-        for (var i = 0; i < coefficients.Length; i++)
-        {
-            if (!ModMath.IsModuloOfQ(coefficients[i]))
-            {
-                throw new InvalidKyberKeyException($"Not modulus of {KyberConstants.Q}");
-            }
-        }
     }
 
     public byte[] FullBytes => (byte[])KeyBytes.Clone();
@@ -37,7 +26,14 @@ internal sealed class KyberDecryptionKey
         => FromBytes(bytes.AsSpan());
 
     public static KyberDecryptionKey FromBytes(ReadOnlySpan<byte> bytes)
-        => new(KyberParameter.FindByDecryptionKeySize(bytes.Length), bytes.ToArray());
+    {
+        var parameter = KyberParameter.FindByDecryptionKeySize(bytes.Length);
+        var keyBytes = bytes.ToArray();
+
+        Encoding.FastModuloCheck(keyBytes);
+
+        return new KyberDecryptionKey(parameter, keyBytes);
+    }
 
     public void Dispose()
     {

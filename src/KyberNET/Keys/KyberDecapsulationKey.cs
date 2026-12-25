@@ -33,13 +33,6 @@ public sealed class KyberDecapsulationKey
         Hash = (byte[])hash.Clone();
         RandomSeed = (byte[])randomSeed.Clone();
         Parameter = key.Parameter;
-
-        var encryptionKeyHash = new SHA3_256().Digest(encryptionKey.FullBytes);
-
-        if (Subtle.Compare(encryptionKeyHash, hash) != 0)
-        {
-            throw new InvalidKyberKeyException("Hash check failed! Invalid descapsulation key");
-        }
     }
 
     /// <summary>
@@ -120,11 +113,20 @@ public sealed class KyberDecapsulationKey
         var decryptionKey = KyberDecryptionKey.FromBytes(bytes[..parameter.DecryptionKeyLength]);
         offset += parameter.DecryptionKeyLength;
 
-        var encryptionKey = KyberEncryptionKey.FromBytes(bytes.Slice(offset, parameter.EncryptionKeyLength));
+        var encryptionKeyBytes = bytes.Slice(offset, parameter.EncryptionKeyLength);
+        
+        var encryptionKey = KyberEncryptionKey.FromBytes(encryptionKeyBytes);
         offset += parameter.EncryptionKeyLength;
 
         var hash = bytes.Slice(offset, KyberConstants.N_BYTES).ToArray();
         offset += KyberConstants.N_BYTES;
+
+        var encryptionKeyHash = new SHA3_256().Digest(encryptionKeyBytes);
+
+        if (Subtle.Compare(encryptionKeyHash, hash) != 0)
+        {
+            throw new InvalidKyberKeyException("Hash check failed! Invalid decapsulation key");
+        }
 
         var randomSeed = bytes.Slice(offset, KyberConstants.N_BYTES).ToArray();
 

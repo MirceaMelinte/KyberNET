@@ -39,5 +39,5 @@ internal static class ModMath
     public static int ProductOf(int a, int b) => MontgomeryReduce(a * b);
 
     // 26-bit Barrett shortcut: checks if n is already in range [0, Q)
-    public static bool IsModuloOfQ(int n) => ((n * KyberConstants.BARRETT_APPROX) >> 26) == 0;
+    public static bool IsModuloOfQ(int n) => ((n * KyberConstants.BARRETT_APPROX) >> 26) == 0 && n >= 0;
 }
