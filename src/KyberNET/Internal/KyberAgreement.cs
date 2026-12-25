@@ -240,17 +240,22 @@ internal static class KyberAgreement
         sha512.Update(encapsulationKeyHash);
         var sharedKeyAndRandomness = sha512.Digest();
 
-        var cipherText = ToCipherText(
-            encapsulationKey.Key,
-            plainText,
-            sharedKeyAndRandomness[KyberConstants.SECRET_KEY_LENGTH..]);
+        var randomness = sharedKeyAndRandomness[KyberConstants.SECRET_KEY_LENGTH..];
+
+        var cipherText = ToCipherText(encapsulationKey.Key, plainText, randomness);
 
         Array.Clear(plainText, 0, plainText.Length);
+        Array.Clear(randomness, 0, randomness.Length);
 
         var sharedKey = sharedKeyAndRandomness[..KyberConstants.SECRET_KEY_LENGTH];
         Array.Clear(sharedKeyAndRandomness, 0, sharedKeyAndRandomness.Length);
 
-        return new KyberEncapsulationResult(sharedKey, cipherText);
+        var result = new KyberEncapsulationResult(sharedKey, cipherText);
+
+        // the result holds its own copy of the shared key
+        Array.Clear(sharedKey, 0, sharedKey.Length);
+
+        return result;
     }
 
     internal static byte[] Decapsulate(KyberDecapsulationKey decapsulationKey, KyberCipherText cipherText)
@@ -275,21 +280,23 @@ internal static class KyberAgreement
         var secretKeyRejection = shake.Digest();
 
         var secretKeyCandidate = decapsulationHash[..KyberConstants.SECRET_KEY_LENGTH];
+        var randomness = decapsulationHash[KyberConstants.SECRET_KEY_LENGTH..];
 
-        var regeneratedCipherText = ToCipherText(
-            decapsulationKey.EncryptionKey,
-            recoveredPlainText,
-            decapsulationHash[KyberConstants.SECRET_KEY_LENGTH..]);
+        var regeneratedCipherText = ToCipherText(decapsulationKey.EncryptionKey, recoveredPlainText, randomness);
 
         Array.Clear(recoveredPlainText, 0, recoveredPlainText.Length);
         Array.Clear(decapsulationHash, 0, decapsulationHash.Length);
+        Array.Clear(randomness, 0, randomness.Length);
 
         var regeneratedCtBytes = regeneratedCipherText.FullBytes;
         var condition = Subtle.Compare(ctBytes, regeneratedCtBytes);
-        secretKeyCandidate = Subtle.Select(condition, secretKeyCandidate, secretKeyRejection);
 
+        // Select returns a new array, so clearing both inputs leaves the result intact
+        var sharedKey = Subtle.Select(condition, secretKeyCandidate, secretKeyRejection);
+
+        Array.Clear(secretKeyCandidate, 0, secretKeyCandidate.Length);
         Array.Clear(secretKeyRejection, 0, secretKeyRejection.Length);
 
-        return secretKeyCandidate;
+        return sharedKey;
     }
 }

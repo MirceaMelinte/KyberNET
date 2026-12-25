@@ -153,6 +153,22 @@ public class SubtleTest
             // Assert
             CollectionAssert.AreEqual(whenNotEqual, result);
         }
+
+        [TestMethod, TestCategory("Subtle"), TestCategory("Select")]
+        public void ReturnsNewArrayForEitherCondition()
+        {
+            // Arrange
+            var whenEqual = new byte[] { 10, 20, 30 };
+            var whenNotEqual = new byte[] { 40, 50, 60 };
+
+            // Act
+            var selectedFirst = Subtle.Select(0, whenEqual, whenNotEqual);
+            var selectedSecond = Subtle.Select(1, whenEqual, whenNotEqual);
+
+            // Assert
+            Assert.AreNotSame(whenEqual, selectedFirst);
+            Assert.AreNotSame(whenNotEqual, selectedSecond);
+        }
     }
 
     [TestClass]

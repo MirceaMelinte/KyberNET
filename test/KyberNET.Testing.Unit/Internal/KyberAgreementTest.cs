@@ -2,6 +2,7 @@ namespace KyberNET.Testing.Unit.Internal;
 
 using KyberNET.Constants;
 using KyberNET.Exceptions;
+using KyberNET.Hashing;
 using KyberNET.Internal;
 using KyberNET.Keys;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -319,6 +320,31 @@ public class KyberAgreementTest
 
             // Assert
             Assert.AreEqual(KyberConstants.SECRET_KEY_LENGTH, rejectedSecret.Length);
+        }
+
+        [TestMethod, TestCategory("Agreement"), TestCategory("Decapsulate")]
+        public void RejectedSecretIsShake256OfRandomSeedAndCipherText()
+        {
+            var parameters = new[] { KyberParameter.MlKem512, KyberParameter.MlKem768, KyberParameter.MlKem1024 };
+
+            foreach (var param in parameters)
+            {
+                // Arrange
+                var keyPairA = GenerateKeyPair(param, 0x11, 0x22);
+                var keyPairB = GenerateKeyPair(param, 0x33, 0x44);
+                var cipherText = KyberAgreement.Encapsulate(keyPairA.EncapsulationKey, MakeSeed(0xBB)).CipherText;
+
+                var shake = new SHAKE256();
+                shake.Update(keyPairB.DecapsulationKey.RandomSeed);
+                shake.Update(cipherText.FullBytes);
+                var expected = shake.Digest();
+
+                // Act
+                var rejectedSecret = KyberAgreement.Decapsulate(keyPairB.DecapsulationKey, cipherText);
+
+                // Assert
+                CollectionAssert.AreEqual(expected, rejectedSecret, $"{param}");
+            }
         }
 
         [TestMethod, TestCategory("Agreement"), TestCategory("Decapsulate")]
