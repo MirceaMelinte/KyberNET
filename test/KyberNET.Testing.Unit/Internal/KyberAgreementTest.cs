@@ -20,6 +20,16 @@ public class KyberAgreementTest
         return KyberKeyGenerator.Generate(parameter, MakeSeed(randFill), MakeSeed(pkeFill));
     }
 
+    private static readonly (KyberParameter Key, KyberParameter CipherText)[] MismatchedParameterSets =
+    [
+        (KyberParameter.MlKem512, KyberParameter.MlKem768),
+        (KyberParameter.MlKem512, KyberParameter.MlKem1024),
+        (KyberParameter.MlKem768, KyberParameter.MlKem512),
+        (KyberParameter.MlKem768, KyberParameter.MlKem1024),
+        (KyberParameter.MlKem1024, KyberParameter.MlKem512),
+        (KyberParameter.MlKem1024, KyberParameter.MlKem768)
+    ];
+
     [TestClass]
     public class FromCipherText
         : KyberAgreementTest
@@ -70,6 +80,23 @@ public class KyberAgreementTest
 
             // Assert
             CollectionAssert.AreEqual(savedPlainText, recovered);
+        }
+
+        [TestMethod, TestCategory("Agreement"), TestCategory("FromCipherText")]
+        public void ThrowsWhenParameterSetsMismatch()
+        {
+            foreach (var (keyParameter, cipherTextParameter) in MismatchedParameterSets)
+            {
+                // Arrange
+                var decryptionKey = GenerateKeyPair(keyParameter).DecapsulationKey.Key;
+                var encapsulationKey = GenerateKeyPair(cipherTextParameter).EncapsulationKey;
+                var cipherText = KyberAgreement.Encapsulate(encapsulationKey, MakeSeed(0xAB)).CipherText;
+
+                // Act & Assert
+                Assert.ThrowsExactly<MismatchingKyberVariantException>(
+                    () => KyberAgreement.FromCipherText(decryptionKey, cipherText),
+                    $"{keyParameter} key with {cipherTextParameter} ciphertext");
+            }
         }
     }
 
@@ -306,6 +333,23 @@ public class KyberAgreementTest
 
             // Assert
             CollectionAssert.AreEqual(encapsulationResult.SharedSecretKey, sharedSecret);
+        }
+
+        [TestMethod, TestCategory("Agreement"), TestCategory("Decapsulate")]
+        public void ThrowsWhenParameterSetsMismatch()
+        {
+            foreach (var (keyParameter, cipherTextParameter) in MismatchedParameterSets)
+            {
+                // Arrange
+                var decapsulationKey = GenerateKeyPair(keyParameter).DecapsulationKey;
+                var encapsulationKey = GenerateKeyPair(cipherTextParameter).EncapsulationKey;
+                var cipherText = KyberAgreement.Encapsulate(encapsulationKey, MakeSeed(0xBB)).CipherText;
+
+                // Act & Assert
+                Assert.ThrowsExactly<MismatchingKyberVariantException>(
+                    () => KyberAgreement.Decapsulate(decapsulationKey, cipherText),
+                    $"{keyParameter} key with {cipherTextParameter} ciphertext");
+            }
         }
     }
 

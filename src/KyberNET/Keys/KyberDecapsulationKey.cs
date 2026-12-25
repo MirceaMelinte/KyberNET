@@ -95,6 +95,7 @@ public sealed class KyberDecapsulationKey
     /// </summary>
     /// <param name="cipherText">The ciphertext to decapsulate</param>
     /// <returns>The recovered shared secret key</returns>
+    /// <exception cref="MismatchingKyberVariantException">The ciphertext belongs to a different ML-KEM parameter set than this key</exception>
     public byte[] Decapsulate(KyberCipherText cipherText) => KyberAgreement.Decapsulate(this, cipherText);
 
     /// <summary>

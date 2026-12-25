@@ -2,6 +2,7 @@ namespace KyberNET.Testing.Integration.Api;
 
 using KyberNET.Api;
 using KyberNET.Constants;
+using KyberNET.Exceptions;
 using KyberNET.Internal;
 using KyberNET.Keys;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -17,6 +18,16 @@ public class MlKemIntegrationTest
 
     private static KyberKEMKeyPair MakeKeyPair(KyberParameter parameter, byte randFill = 0x11, byte pkeFill = 0x22)
         => KyberKeyGenerator.Generate(parameter, MakeSeed(randFill), MakeSeed(pkeFill));
+
+    private static readonly (KyberParameter Key, KyberParameter CipherText)[] MismatchedParameterSets =
+    [
+        (KyberParameter.MlKem512, KyberParameter.MlKem768),
+        (KyberParameter.MlKem512, KyberParameter.MlKem1024),
+        (KyberParameter.MlKem768, KyberParameter.MlKem512),
+        (KyberParameter.MlKem768, KyberParameter.MlKem1024),
+        (KyberParameter.MlKem1024, KyberParameter.MlKem512),
+        (KyberParameter.MlKem1024, KyberParameter.MlKem768)
+    ];
 
     [TestClass]
     public class Generate
@@ -316,58 +327,35 @@ public class MlKemIntegrationTest
         }
 
         [TestMethod, TestCategory("Integration"), TestCategory("Decapsulate")]
-        public void CrossParameterMismatch768With512ThrowsOrRejects()
+        public void KeyDecapsulateThrowsWhenParameterSetsMismatch()
         {
-            // Arrange
-            var keyPair512 = KyberKeyGenerator.Generate(KyberParameter.MlKem512);
-            var keyPair768 = KyberKeyGenerator.Generate(KyberParameter.MlKem768);
-
-            var result768 = keyPair768.EncapsulationKey.Encapsulate();
-
-            // Act
-            var threw = false;
-            byte[]? wrongSecret = null;
-
-            try
+            foreach (var (keyParameter, cipherTextParameter) in MismatchedParameterSets)
             {
-                wrongSecret = keyPair512.DecapsulationKey.Decapsulate(result768.CipherText);
-            }
-            catch (Exception)
-            {
-                threw = true;
-            }
+                // Arrange
+                var decapsulationKey = KyberKeyGenerator.Generate(keyParameter).DecapsulationKey;
+                var cipherText = KyberKeyGenerator.Generate(cipherTextParameter).EncapsulationKey.Encapsulate().CipherText;
 
-            // Assert
-            Assert.IsTrue(
-                threw || !result768.SharedSecretKey.SequenceEqual(wrongSecret!),
-                "Cross-parameter decapsulation should either throw or produce a different secret");
+                // Act & Assert
+                Assert.ThrowsExactly<MismatchingKyberVariantException>(
+                    () => decapsulationKey.Decapsulate(cipherText),
+                    $"{keyParameter} key with {cipherTextParameter} ciphertext");
+            }
         }
 
         [TestMethod, TestCategory("Integration"), TestCategory("Decapsulate")]
-        public void CrossParameterMismatch512With1024ThrowsOrRejects()
+        public void CipherTextDecapsulateThrowsWhenParameterSetsMismatch()
         {
-            // Arrange
-            var keyPair1024 = KyberKeyGenerator.Generate(KyberParameter.MlKem1024);
-            var keyPair512 = KyberKeyGenerator.Generate(KyberParameter.MlKem512);
-
-            var result512 = keyPair512.EncapsulationKey.Encapsulate();
-
-            // Act
-            var threw = false;
-            byte[]? wrongSecret = null;
-            try
+            foreach (var (keyParameter, cipherTextParameter) in MismatchedParameterSets)
             {
-                wrongSecret = keyPair1024.DecapsulationKey.Decapsulate(result512.CipherText);
-            }
-            catch (Exception)
-            {
-                threw = true;
-            }
+                // Arrange
+                var decapsulationKey = KyberKeyGenerator.Generate(keyParameter).DecapsulationKey;
+                var cipherText = KyberKeyGenerator.Generate(cipherTextParameter).EncapsulationKey.Encapsulate().CipherText;
 
-            // Assert
-            Assert.IsTrue(
-                threw || !result512.SharedSecretKey.SequenceEqual(wrongSecret!),
-                "Cross-parameter decapsulation should either throw or produce a different secret");
+                // Act & Assert
+                Assert.ThrowsExactly<MismatchingKyberVariantException>(
+                    () => cipherText.Decapsulate(decapsulationKey),
+                    $"{keyParameter} key with {cipherTextParameter} ciphertext");
+            }
         }
     }
 

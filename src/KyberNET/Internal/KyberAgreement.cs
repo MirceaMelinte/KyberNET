@@ -150,6 +150,11 @@ internal static class KyberAgreement
 
     internal static byte[] FromCipherText(KyberDecryptionKey decryptionKey, KyberCipherText cipherText)
     {
+        if (decryptionKey.Parameter != cipherText.Parameter)
+        {
+            throw new MismatchingKyberVariantException();
+        }
+
         var parameter = cipherText.Parameter;
 
         var secretVector = Encoding.FastByteDecodeFlat(decryptionKey.KeyBytes, 12);
@@ -250,6 +255,11 @@ internal static class KyberAgreement
 
     internal static byte[] Decapsulate(KyberDecapsulationKey decapsulationKey, KyberCipherText cipherText)
     {
+        if (decapsulationKey.Parameter != cipherText.Parameter)
+        {
+            throw new MismatchingKyberVariantException();
+        }
+
         var recoveredPlainText = FromCipherText(decapsulationKey.Key, cipherText);
 
         var sha512 = new SHA3_512();

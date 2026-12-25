@@ -1,6 +1,7 @@
 namespace KyberNET.Keys;
 
 using Constants;
+using Exceptions;
 using Internal;
 
 /// <summary>
@@ -67,6 +68,7 @@ public sealed class KyberCipherText : IEquatable<KyberCipherText>
     /// </summary>
     /// <param name="decapsulationKey">The private decapsulation key</param>
     /// <returns>The recovered shared secret key</returns>
+    /// <exception cref="MismatchingKyberVariantException">The decapsulation key belongs to a different ML-KEM parameter set than this ciphertext</exception>
     public byte[] Decapsulate(KyberDecapsulationKey decapsulationKey)
         => KyberAgreement.Decapsulate(decapsulationKey, this);
 
