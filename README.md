@@ -91,7 +91,7 @@ dotnet add package KyberNET
 ```
 
 ```xml
-<PackageReference Include="KyberNET" Version="1.0.4" />
+<PackageReference Include="KyberNET" Version="1.1.0" />
 ```
 
 ## Usage

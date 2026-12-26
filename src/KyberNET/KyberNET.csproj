@@ -6,7 +6,7 @@
 
     <PropertyGroup>
         <PackageId>KyberNET</PackageId>
-        <Version>1.0.4</Version>
+        <Version>1.1.0</Version>
         <Authors>Mircea Melinte</Authors>
         <Description>Pure cross-platform C# implementation of ML-KEM (FIPS 203), the post-quantum key encapsulation mechanism based on CRYSTALS-Kyber</Description>
         <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
